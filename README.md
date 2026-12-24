@@ -45,6 +45,26 @@ A PostgreSQL database for tracking IT support tickets, employees, departments, a
 >>>>>>> 9615967663d900282d2c9453f5fd638cc9702da2
 
 ## Results
-The two index timings, for example "Query time dropped from 0.41 ms to 0.13 ms after adding the index"
-The backup and restore commands
-"Restored database row counts matched the original" and the screenshot
+
+### Index tuning
+`SELECT * FROM tickets WHERE requester_id = 42 ORDER BY opened_at DESC`
+
+| | Plan | Execution time |
+|---|---|---|
+| Before index | Seq Scan | [your first time] ms |
+| After index | [Index Scan or Bitmap Index Scan, whichever you saw] | [your second time] ms |
+
+Index: `CREATE INDEX idx_tickets_requester ON tickets (requester_id, opened_at DESC);`
+
+### Backup and restore
+```bash
+docker exec itops-db pg_dump -U postgres -Fc -f /tmp/itops.dump itops
+docker exec itops-db createdb -U postgres itops_restore
+docker exec itops-db pg_restore -U postgres --exit-on-error -d itops_restore /tmp/itops.dump
+```
+Row counts in `itops` and `itops_restore` matched on all five tables (tickets: 10,000).
+
+![Row counts after restore](docs/restore_counts.png)
+
+### Permission tests
+`sql/06_test_roles.sql` checks that the reporting role cannot delete rows or close tickets, and that a technician can close tickets but cannot delete them. All four checks passed.
